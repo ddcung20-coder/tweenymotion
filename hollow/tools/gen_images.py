@@ -61,11 +61,27 @@ def main():
                 break
             continue
         im = Image.open(io.BytesIO(data)).convert("RGB")
+        W, H = im.size
+        im = im.crop((0, 0, W - int(W * 0.045), H - int(H * 0.045)))  # trim corner mark
         im.thumbnail((it["w"], it["h"]))
         im.save(dest, "JPEG", quality=82, optimize=True, progressive=True)
         ok += 1
         print("ok", key, os.path.getsize(dest) // 1024, "KB", flush=True)
     print(f"done ok={ok} fail={fail}")
+    derive()
+
+def derive():
+    """Square-crop avatars from post photos (saves generation budget)."""
+    spec = json.load(open(os.path.join(HERE, "images.json")))
+    for av, src in spec.get("_derived", {}).items():
+        s = os.path.join(OUT, src + ".jpg")
+        if not os.path.exists(s):
+            continue
+        im = Image.open(s)
+        w, h = im.size
+        side = min(w, h)
+        im = im.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2)).resize((384, 384))
+        im.save(os.path.join(OUT, av + ".jpg"), "JPEG", quality=82, optimize=True)
 
 if __name__ == "__main__":
-    main()
+    derive() if "--derive" in sys.argv else main()
